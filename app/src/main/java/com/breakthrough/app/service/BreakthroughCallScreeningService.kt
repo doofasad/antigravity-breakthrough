@@ -27,6 +27,11 @@ class BreakthroughCallScreeningService : CallScreeningService() {
             val dao = app.database.dao()
             val settings = app.settingsRepository.getCurrentSettings()
             val normalized = BreakthroughRuleEngine.normalizePhoneNumber(rawNumber)
+            if (app.focusModeManager.wasCallRecentlyHandled(normalized, nowMs)) {
+                respondToCall(callDetails, CallResponse.Builder().build())
+                return@launch
+            }
+            app.focusModeManager.markCallHandled(normalized, nowMs)
             val vipNumbers = dao.getAllVipContacts().map { it.normalizedNumber }.toSet()
             val windowStart = nowMs - (settings.repeatCallWindowMinutes * 60_000L)
             val recentAttempts = if (normalized.isNotEmpty()) {

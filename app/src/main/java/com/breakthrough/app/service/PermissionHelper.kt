@@ -16,13 +16,14 @@ import androidx.core.content.ContextCompat
 data class PermissionStatus(
     val dndAccessGranted: Boolean,
     val callScreeningGranted: Boolean,
+    val phoneStateAndCallLogGranted: Boolean,
     val notificationListenerGranted: Boolean,
     val batteryOptimizationIgnored: Boolean,
     val contactsGranted: Boolean,
     val postNotificationsGranted: Boolean
 ) {
     val coreReady: Boolean
-        get() = dndAccessGranted && callScreeningGranted
+        get() = dndAccessGranted && (callScreeningGranted || phoneStateAndCallLogGranted)
 }
 
 object PermissionHelper {
@@ -39,6 +40,15 @@ object PermissionHelper {
         } else {
             true
         }
+
+        val phoneGranted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.READ_PHONE_STATE
+        ) == PackageManager.PERMISSION_GRANTED
+        val callLogGranted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.READ_CALL_LOG
+        ) == PackageManager.PERMISSION_GRANTED
 
         val enabledListeners = Settings.Secure.getString(
             context.contentResolver,
@@ -67,6 +77,7 @@ object PermissionHelper {
         return PermissionStatus(
             dndAccessGranted = dndGranted,
             callScreeningGranted = callScreeningGranted,
+            phoneStateAndCallLogGranted = phoneGranted && callLogGranted,
             notificationListenerGranted = listenerGranted,
             batteryOptimizationIgnored = batteryIgnored,
             contactsGranted = contactsGranted,

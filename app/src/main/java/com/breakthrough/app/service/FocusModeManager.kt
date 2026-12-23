@@ -5,7 +5,10 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
 import android.media.AudioManager
+import android.media.Ringtone
+import android.media.RingtoneManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -30,6 +33,24 @@ class FocusModeManager(
     private val notificationManager = context.getSystemService(NotificationManager::class.java)
     private val audioManager = context.getSystemService(AudioManager::class.java)
     private val alarmManager = context.getSystemService(AlarmManager::class.java)
+
+    @Volatile
+    private var lastHandledNumber: String = ""
+    @Volatile
+    private var lastHandledAtMs: Long = 0L
+    @Volatile
+    private var activeRingtone: Ringtone? = null
+
+    fun markCallHandled(normalizedNumber: String, nowMs: Long = System.currentTimeMillis()) {
+        lastHandledNumber = normalizedNumber
+        lastHandledAtMs = nowMs
+    }
+
+    fun wasCallRecentlyHandled(normalizedNumber: String, nowMs: Long = System.currentTimeMillis()): Boolean {
+        return normalizedNumber.isNotEmpty() &&
+            normalizedNumber == lastHandledNumber &&
+            (nowMs - lastHandledAtMs) < 5_000L
+    }
 
     suspend fun activateMode(mode: FocusMode, durationMinutes: Int? = null) {
         val endsAtMs = if (mode.isQuietActive && durationMinutes != null && durationMinutes > 0) {
@@ -71,7 +92,7 @@ class FocusModeManager(
         }
     }
 
-    fun temporarilyLiftDndForBreakthroughCall() {
+    fun temporarilyLiftDndForBreakthroughCall(playFallbackRingtone: Boolean = false) {
         if (!notificationManager.isNotificationPolicyAccessGranted) return
         runCatching {
             notificationManager.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
@@ -79,7 +100,31 @@ class FocusModeManager(
         runCatching {
             audioManager?.ringerMode = AudioManager.RINGER_MODE_NORMAL
         }
+        if (playFallbackRingtone) {
+            startFallbackRingtone()
+        }
         registerRestoreOnCallEnd()
+    }
+
+    fun startFallbackRingtone() {
+        runCatching {
+            activeRingtone?.stop()
+            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE) ?: return
+            val ringtone = RingtoneManager.getRingtone(context, uri) ?: return
+            ringtone.audioAttributes = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            activeRingtone = ringtone
+            ringtone.play()
+        }
+    }
+
+    fun stopFallbackRingtone() {
+        runCatching {
+            activeRingtone?.stop()
+            activeRingtone = null
+        }
     }
 
     private fun registerRestoreOnCallEnd() {

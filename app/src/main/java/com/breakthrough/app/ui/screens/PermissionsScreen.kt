@@ -27,6 +27,7 @@ fun PermissionsScreen(
     status: PermissionStatus,
     onOpenDndSettings: () -> Unit,
     onRequestCallScreeningRole: () -> Unit,
+    onRequestPhoneAndCallLog: () -> Unit,
     onOpenNotificationListenerSettings: () -> Unit,
     onOpenBatterySettings: () -> Unit,
     onRequestPostNotifications: () -> Unit,
@@ -68,6 +69,16 @@ fun PermissionsScreen(
                 granted = status.callScreeningGranted,
                 buttonLabel = "Set Call Screener",
                 onClick = onRequestCallScreeningRole
+            )
+        }
+
+        item {
+            PermissionRowCard(
+                title = "Phone & Call Log (Repeat-Call Fallback)",
+                description = "Ensures VIP and repeat-call detection works even on phones that bypass Call Screening.",
+                granted = status.phoneStateAndCallLogGranted,
+                buttonLabel = "Allow Phone & Call Log",
+                onClick = onRequestPhoneAndCallLog
             )
         }
 

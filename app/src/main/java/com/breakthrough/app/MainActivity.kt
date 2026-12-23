@@ -112,6 +112,10 @@ fun BreakthroughRoot(
         ActivityResultContracts.RequestPermission()
     ) { vm.refreshPermissions() }
 
+    val phonePermissionsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { vm.refreshPermissions() }
+
     val navItems = listOf(
         NavItem("Home", Icons.Default.Home),
         NavItem("Rules", Icons.Default.Tune),
@@ -221,6 +225,14 @@ fun BreakthroughRoot(
                                 roleLauncher.launch(rm.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING))
                             }
                         }
+                    },
+                    onRequestPhoneAndCallLog = {
+                        phonePermissionsLauncher.launch(
+                            arrayOf(
+                                Manifest.permission.READ_PHONE_STATE,
+                                Manifest.permission.READ_CALL_LOG
+                            )
+                        )
                     },
                     onOpenNotificationListenerSettings = {
                         context.startActivity(PermissionHelper.notificationListenerSettingsIntent())
