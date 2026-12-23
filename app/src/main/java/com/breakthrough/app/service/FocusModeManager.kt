@@ -53,7 +53,7 @@ class FocusModeManager(
     fun applySystemDnd(mode: FocusMode) {
         if (!notificationManager.isNotificationPolicyAccessGranted) return
         val filter = if (mode.isQuietActive) {
-            NotificationManager.INTERRUPTION_FILTER_PRIORITY
+            NotificationManager.INTERRUPTION_FILTER_ALARMS
         } else {
             NotificationManager.INTERRUPTION_FILTER_ALL
         }

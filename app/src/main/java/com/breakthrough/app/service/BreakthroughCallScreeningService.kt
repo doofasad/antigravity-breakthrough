@@ -15,7 +15,7 @@ class BreakthroughCallScreeningService : CallScreeningService() {
 
     override fun onScreenCall(callDetails: Call.Details) {
         val app = applicationContext as? BreakthroughApp
-        if (app == null || callDetails.callDirection != Call.Details.DIRECTION_INCOMING) {
+        if (app == null || callDetails.callDirection == Call.Details.DIRECTION_OUTGOING) {
             respondToCall(callDetails, CallResponse.Builder().build())
             return
         }
