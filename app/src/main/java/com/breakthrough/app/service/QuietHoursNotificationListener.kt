@@ -38,14 +38,16 @@ class QuietHoursNotificationListener : NotificationListenerService() {
 
             // Handle ongoing incoming call notifications as a call-detection backup
             if (isCallCategory && isOngoing) {
+                kotlinx.coroutines.delay(300L)
+                val checkMs = System.currentTimeMillis()
+                if (app.focusModeManager.wasCallRecentlyHandled(checkMs)) {
+                    return@launch
+                }
+                app.focusModeManager.markCallHandled(checkMs)
+
                 val callerKey = BreakthroughRuleEngine.normalizePhoneNumber(title)
                     .ifEmpty { title.trim().lowercase() }
                     .ifEmpty { "__any_caller__" }
-
-                if (app.focusModeManager.wasCallRecentlyHandled(callerKey, nowMs)) {
-                    return@launch
-                }
-                app.focusModeManager.markCallHandled(callerKey, nowMs)
 
                 val vipContacts = dao.getAllVipContacts()
                 val isVip = settings.vipRuleEnabled && vipContacts.any { vip ->

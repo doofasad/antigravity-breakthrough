@@ -35,21 +35,16 @@ class FocusModeManager(
     private val alarmManager = context.getSystemService(AlarmManager::class.java)
 
     @Volatile
-    private var lastHandledNumber: String = ""
-    @Volatile
     private var lastHandledAtMs: Long = 0L
     @Volatile
     private var activeRingtone: Ringtone? = null
 
-    fun markCallHandled(normalizedNumber: String, nowMs: Long = System.currentTimeMillis()) {
-        lastHandledNumber = normalizedNumber
+    fun markCallHandled(nowMs: Long = System.currentTimeMillis()) {
         lastHandledAtMs = nowMs
     }
 
-    fun wasCallRecentlyHandled(normalizedNumber: String, nowMs: Long = System.currentTimeMillis()): Boolean {
-        return normalizedNumber.isNotEmpty() &&
-            normalizedNumber == lastHandledNumber &&
-            (nowMs - lastHandledAtMs) < 5_000L
+    fun wasCallRecentlyHandled(nowMs: Long = System.currentTimeMillis()): Boolean {
+        return (nowMs - lastHandledAtMs) < 6_000L
     }
 
     suspend fun activateMode(mode: FocusMode, durationMinutes: Int? = null) {

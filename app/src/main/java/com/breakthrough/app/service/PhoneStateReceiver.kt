@@ -49,10 +49,10 @@ class PhoneStateReceiver : BroadcastReceiver() {
                             "__any_caller__"
                         }
 
-                        if (app.focusModeManager.wasCallRecentlyHandled(normalized, nowMs)) {
+                        if (app.focusModeManager.wasCallRecentlyHandled(nowMs)) {
                             return@launch
                         }
-                        app.focusModeManager.markCallHandled(normalized, nowMs)
+                        app.focusModeManager.markCallHandled(nowMs)
 
                         val dao = app.database.dao()
                         val settings = app.settingsRepository.getCurrentSettings()
