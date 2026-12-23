@@ -1,13 +1,14 @@
 package com.breakthrough.app.service
 
 import android.app.Notification
-import android.content.pm.PackageManager
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import com.breakthrough.app.BreakthroughApp
 import com.breakthrough.app.data.BreakthroughLogEntity
 import com.breakthrough.app.data.DigestItemEntity
+import com.breakthrough.app.data.RecentCallAttemptEntity
 import com.breakthrough.app.domain.BreakthroughRuleEngine
+import com.breakthrough.app.domain.BreakthroughReason
 import com.breakthrough.app.domain.NotificationEvaluationInput
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +19,7 @@ class QuietHoursNotificationListener : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         sbn ?: return
         val app = applicationContext as? BreakthroughApp ?: return
+        if (sbn.packageName == packageName) return
         val notification = sbn.notification ?: return
         val extras = notification.extras
 
@@ -25,12 +27,64 @@ class QuietHoursNotificationListener : NotificationListenerService() {
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
         val isOngoing = (notification.flags and Notification.FLAG_ONGOING_EVENT) != 0 ||
             (notification.flags and Notification.FLAG_FOREGROUND_SERVICE) != 0
+        val isCallCategory = notification.category == Notification.CATEGORY_CALL
 
         CoroutineScope(Dispatchers.IO).launch {
             val settings = app.settingsRepository.getCurrentSettings()
             if (!settings.activeMode.isQuietActive) return@launch
 
             val dao = app.database.dao()
+            val nowMs = System.currentTimeMillis()
+
+            // Handle ongoing incoming call notifications as a call-detection backup
+            if (isCallCategory && isOngoing) {
+                val callerKey = BreakthroughRuleEngine.normalizePhoneNumber(title)
+                    .ifEmpty { title.trim().lowercase() }
+                    .ifEmpty { "__any_caller__" }
+
+                if (app.focusModeManager.wasCallRecentlyHandled(callerKey, nowMs)) {
+                    return@launch
+                }
+                app.focusModeManager.markCallHandled(callerKey, nowMs)
+
+                val vipContacts = dao.getAllVipContacts()
+                val isVip = settings.vipRuleEnabled && vipContacts.any { vip ->
+                    (vip.normalizedNumber.isNotEmpty() && callerKey == vip.normalizedNumber) ||
+                        (title.isNotBlank() && title.contains(vip.name, ignoreCase = true))
+                }
+
+                val windowStart = nowMs - (settings.repeatCallWindowMinutes * 60_000L)
+                val recentCount = dao.getRecentCallTimestamps(callerKey, windowStart).size
+                val isRepeat = settings.repeatCallEnabled && (recentCount + 1 >= settings.repeatCallCount)
+
+                dao.insertCallAttempt(RecentCallAttemptEntity(normalizedNumber = callerKey, timestampMs = nowMs))
+                dao.pruneOldCallAttempts(nowMs - 24 * 60 * 60_000L)
+
+                val allowThrough = isVip || isRepeat
+                val reason = when {
+                    isVip -> BreakthroughReason.VIP_CONTACT
+                    isRepeat -> BreakthroughReason.REPEAT_CALL
+                    else -> BreakthroughReason.SILENCED_BY_FOCUS
+                }
+
+                dao.insertLog(
+                    BreakthroughLogEntity(
+                        timestampMs = nowMs,
+                        type = "CALL",
+                        source = title.ifBlank { "Incoming call" },
+                        summary = reason.label,
+                        outcome = if (allowThrough) "BREAKTHROUGH" else "SILENCED",
+                        reason = reason.label
+                    )
+                )
+                if (allowThrough) {
+                    app.focusModeManager.temporarilyLiftDndForBreakthroughCall(playFallbackRingtone = true)
+                }
+                return@launch
+            }
+
+            if (isOngoing) return@launch
+
             val vipNames = dao.getAllVipContacts().map { it.name }.toSet()
             val keywords = dao.getEnabledKeywords().map { it.keyword }
 
@@ -41,7 +95,7 @@ class QuietHoursNotificationListener : NotificationListenerService() {
                     selfPackageName = packageName,
                     senderOrTitle = title,
                     bodyText = text,
-                    isOngoingOrSystem = isOngoing,
+                    isOngoingOrSystem = false,
                     vipRuleEnabled = settings.vipRuleEnabled,
                     vipNames = vipNames,
                     keywordRuleEnabled = settings.keywordRuleEnabled,
@@ -50,10 +104,7 @@ class QuietHoursNotificationListener : NotificationListenerService() {
                 )
             )
 
-            if (sbn.packageName == packageName || isOngoing) return@launch
-
             val appLabel = resolveAppLabel(sbn.packageName)
-            val nowMs = System.currentTimeMillis()
 
             if (decision.allowThrough) {
                 dao.insertLog(

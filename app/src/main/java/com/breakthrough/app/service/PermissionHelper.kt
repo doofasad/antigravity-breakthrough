@@ -23,7 +23,7 @@ data class PermissionStatus(
     val postNotificationsGranted: Boolean
 ) {
     val coreReady: Boolean
-        get() = dndAccessGranted && (callScreeningGranted || phoneStateAndCallLogGranted)
+        get() = dndAccessGranted && phoneStateAndCallLogGranted
 }
 
 object PermissionHelper {
