@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Breakthrough</string>
+    <string name="notification_listener_label">Breakthrough QuietHours Digest</string>
+</resources>
