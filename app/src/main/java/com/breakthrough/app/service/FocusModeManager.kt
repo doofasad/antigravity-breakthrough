@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -27,6 +28,7 @@ class FocusModeManager(
     private val settingsRepository: SettingsRepository
 ) {
     private val notificationManager = context.getSystemService(NotificationManager::class.java)
+    private val audioManager = context.getSystemService(AudioManager::class.java)
     private val alarmManager = context.getSystemService(AlarmManager::class.java)
 
     suspend fun activateMode(mode: FocusMode, durationMinutes: Int? = null) {
@@ -60,12 +62,22 @@ class FocusModeManager(
         runCatching {
             notificationManager.setInterruptionFilter(filter)
         }
+        runCatching {
+            audioManager?.ringerMode = if (mode.isQuietActive) {
+                AudioManager.RINGER_MODE_SILENT
+            } else {
+                AudioManager.RINGER_MODE_NORMAL
+            }
+        }
     }
 
     fun temporarilyLiftDndForBreakthroughCall() {
         if (!notificationManager.isNotificationPolicyAccessGranted) return
         runCatching {
             notificationManager.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+        }
+        runCatching {
+            audioManager?.ringerMode = AudioManager.RINGER_MODE_NORMAL
         }
         registerRestoreOnCallEnd()
     }

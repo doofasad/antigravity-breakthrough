@@ -241,7 +241,7 @@ fun LogRowCard(log: BreakthroughLogEntity) {
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = "${log.reason} • $timeStr",
+                    text = "${log.type} • ${log.reason} • $timeStr",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
